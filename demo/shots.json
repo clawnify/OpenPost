@@ -1,0 +1,45 @@
+{
+  "shots": [
+    {
+      "name": "calendar",
+      "caption": "Every scheduled post on a month calendar.",
+      "steps": [
+        { "click": { "text": "Calendar", "selector": "a" } }
+      ]
+    },
+    {
+      "name": "queue",
+      "caption": "The queue shows each post as it will look on its network, and flags the one that failed.",
+      "steps": [
+        { "click": { "text": "Queue", "selector": "a" } }
+      ]
+    },
+    {
+      "name": "edit-post",
+      "caption": "Open a post to change its text, channels, labels or time, with a preview for each network.",
+      "steps": [
+        { "click": { "selector": "[title=\"Edit\"]" } }
+      ]
+    },
+    {
+      "name": "channels",
+      "caption": "The accounts it posts to: Bluesky, X and LinkedIn.",
+      "steps": [
+        { "click": { "text": "Channels", "selector": "a" } }
+      ]
+    },
+    {
+      "name": "compose-video",
+      "caption": "Write a post, pick a channel and a label, and save it as a draft.",
+      "alt": "A recording of Open Post: the cursor opens New post, types a short announcement, switches on the Bluesky channel, picks the Tips label and saves the draft, which appears at the top of Drafts.",
+      "video": true,
+      "steps": [
+        { "click": { "text": "New post" }, "seconds": 1 },
+        { "type": { "into": { "selector": "[aria-label=\"Shared post text\"]" }, "text": "Spring client workshop: sign-ups are open.", "frames": 10 }, "seconds": 1 },
+        { "click": { "selector": "label:first-child [role=switch]" }, "seconds": 1.2 },
+        { "click": { "text": "Tips" }, "seconds": 0.8 },
+        { "click": { "text": "Save Draft" }, "seconds": 3.5 }
+      ]
+    }
+  ]
+}
