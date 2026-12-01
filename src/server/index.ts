@@ -10,6 +10,7 @@ import { splitMedia, toMediaItem, mediaTypeFromMime, type MediaItem } from "../s
 import { awaitPublish, tiktokPostUrl } from "./tiktok";
 import { pollOutcome, type PublishOutcome } from "./confirm";
 import { listLinkedInPages, linkedInPage } from "./linkedin";
+import { importAppFiles, AppFileError } from "./app-files";
 
 type Env = {
   Bindings: {
@@ -1268,11 +1269,32 @@ async function setPostChannels(
 // attachment holds no delivery state to lose, so re-inserting it costs
 // nothing, while a post_channels row carries the link to a post that is
 // already live (see setPostChannels).
-async function setPostMedia(postId: number, media: unknown[]): Promise<void> {
+// The attachments a request named, normalised, with any file from another
+// app in the workspace copied into our uploads (see app-files.ts). undefined
+// when the request didn't name any; a 422 Response when a copy failed.
+async function resolveMedia(
+  media: unknown[] | undefined,
+  env: Env["Bindings"],
+  origin: string,
+): Promise<MediaItem[] | undefined | Response> {
+  if (media === undefined) return undefined;
+  const items = media.map(toMediaItem).filter((m): m is MediaItem => m !== null);
+  try {
+    return await importAppFiles(items, env, origin);
+  } catch (err) {
+    if (err instanceof AppFileError) {
+      return new Response(JSON.stringify({ error: err.message }), {
+        status: 422,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    throw err;
+  }
+}
+
+async function setPostMedia(postId: number, items: MediaItem[]): Promise<void> {
   await run("DELETE FROM media WHERE post_id = ?", [postId]);
-  for (const entry of media) {
-    const item = toMediaItem(entry);
-    if (!item) continue;
+  for (const item of items) {
     await run("INSERT INTO media (post_id, url, type) VALUES (?, ?, ?)", [postId, item.url, item.type]);
   }
 }
@@ -1397,6 +1419,12 @@ app.post("/api/posts", async (c) => {
     media?: Array<string | { url: string; type?: string }>;
   }>();
 
+  // Before anything is written: a file that can't be copied in from another
+  // app fails the whole save, rather than leaving a post with a link no
+  // platform can open.
+  const items = await resolveMedia(media, c.env, new URL(c.req.url).origin);
+  if (items instanceof Response) return items;
+
   const postStatus = status || (scheduled_at ? "scheduled" : "draft");
   const result = await run(
     "INSERT INTO posts (content, status, scheduled_at) VALUES (?, ?, ?)",
@@ -1412,8 +1440,8 @@ app.post("/api/posts", async (c) => {
       await run("INSERT INTO post_labels (post_id, label_id) VALUES (?, ?)", [postId, lid]);
     }
   }
-  if (media?.length) {
-    await setPostMedia(Number(postId), media);
+  if (items?.length) {
+    await setPostMedia(Number(postId), items);
   }
 
   await syncSchedule(c.env, new URL(c.req.url).origin, Number(postId), postStatus, scheduled_at || null, null);
@@ -1437,6 +1465,9 @@ app.put("/api/posts/:id", async (c) => {
     media?: Array<string | { url: string; type?: string }>;
   }>();
 
+  const items = await resolveMedia(media, c.env, new URL(c.req.url).origin);
+  if (items instanceof Response) return items;
+
   await run(
     "UPDATE posts SET content = ?, status = ?, scheduled_at = ?, updated_at = datetime('now') WHERE id = ?",
     [
@@ -1456,8 +1487,8 @@ app.put("/api/posts/:id", async (c) => {
       await run("INSERT INTO post_labels (post_id, label_id) VALUES (?, ?)", [id, lid]);
     }
   }
-  if (media !== undefined) {
-    await setPostMedia(id, media);
+  if (items !== undefined) {
+    await setPostMedia(id, items);
   }
 
   const resolvedStatus = status ?? (existing as any).status;
