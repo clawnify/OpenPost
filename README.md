@@ -7,6 +7,8 @@
 
 [![Deploy with Clawnify](https://app.clawnify.com/deploy-button.svg)](https://app.clawnify.com/deploy?repo=clawnify/OpenPost)
 
+Part of the [Clawnify v1 library](https://www.clawnify.com/v1/social-media-scheduler?utm_source=github&utm_medium=readme&utm_campaign=OpenPost): working internal apps you add to your workspace and adapt to your business.
+
 Write a post once, give any channel its own version, and schedule it to Instagram, LinkedIn, X, TikTok, Facebook and Bluesky from one calendar. OpenPost is a social media scheduler with a multi-channel composer, native previews, a queue, drafts and analytics. An open-source app template provided by [Clawnify.com](https://clawnify.com).
 
 Think of it as an open-source alternative to **Postiz**, **Buffer**, **Hypefury**, **Typefully** and **Twitter Hunter**: a complete content scheduling system you can deploy and change to fit how your team posts.
