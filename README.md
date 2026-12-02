@@ -45,7 +45,7 @@ Conceptual UI illustrations of the app's main capabilities, with fictional examp
 
 | Platform | Character limit | Images | Video | Publishing |
 |----------|----------------|--------|-------|------------|
-| X / Twitter | 280 | up to 4 | no | text, or a post with up to four images |
+| X / Twitter | 280 | up to 4 | yes | text, a post with up to four images, or a video (MP4, MOV or WebM) |
 | LinkedIn | 3,000 | up to 20 | no | personal profiles and company Pages; text, or a post with up to twenty images |
 | Instagram | 2,200 | 1-10 | no | photo + caption; two or more images publish as a carousel (Business or Creator account, picked up from the connection) |
 | Facebook | 63,206 | no stated cap | yes | text, one photo, one feed post with several photos, or a video, as a Page you manage |
