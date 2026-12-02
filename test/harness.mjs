@@ -217,7 +217,9 @@ export async function boot(plan = {}) {
     CLAWNIFY_ORG_ID: "org-test",
     // Present only when the scenario is about deferred work. Its absence is the
     // self-hosted deploy, where scheduling degrades to nothing.
-    ...(plan.queue ? { CLAWNIFY_TOKEN: "tok-test" } : {}),
+    ...(plan.queue || plan.token ? { CLAWNIFY_TOKEN: "tok-test" } : {}),
+    // An in-memory R2 bucket, for scenarios about stored files.
+    ...(plan.uploads ? { UPLOADS: plan.uploads } : {}),
   };
 
   const send = async (method, path, body) => {

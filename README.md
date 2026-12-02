@@ -34,6 +34,7 @@ Conceptual UI illustrations of the app's main capabilities, with fictional examp
 - **Channels**: add your social accounts with platform detection and colour coding
 - **Labels**: tag posts with coloured labels
 - **Media attachments**: attach several images and every platform publishes the whole set (carousel, gallery or multi-photo, whichever that platform calls it), or attach one video and it goes out as a video post
+- **Files from your other apps**: link an image or video from another app in your Clawnify workspace (a clip rendered in a video app, a design from a design app) and OpenPost copies it into its own storage when the post is saved, so every platform can fetch it
 - **Analytics**: posts per channel, per label, and daily activity
 - **Dashboard**: at-a-glance stats, upcoming posts and recent drafts
 - **Direct publishing** to X, LinkedIn, Instagram, Facebook Pages, TikTok and Bluesky through the accounts connected in Clawnify
@@ -125,6 +126,7 @@ src/
     credentials.ts  Connected-account adapter (production + local fallback)
     queue.ts        Scheduling adapter: delivers each scheduled post at its time
     uploads.ts      Storage for uploaded images and video
+    app-files.ts    Copies a file linked from another app in the workspace into uploads
     bluesky.ts      Bluesky publishing (AT Protocol)
     tiktok.ts       TikTok publishing, which the platform completes asynchronously
     confirm.ts      Waits for a platform to finish a post it has only accepted
