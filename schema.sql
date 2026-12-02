@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS posts (
   -- Clawnify queue job that will fire this post at scheduled_at (if any), so we
   -- can cancel/replace it when the post is rescheduled or unscheduled.
   queue_job_id TEXT,
+  -- 1 when the post's media was made or changed with AI (an avatar clip, a
+  -- generated image). Sent as the platform's own AI label where its API has
+  -- one: TikTok's is_aigc on a video upload, today.
+  ai_generated INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );

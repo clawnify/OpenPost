@@ -104,6 +104,7 @@ export interface Post {
   channels: Channel[];
   labels: Label[];
   media: Media[];
+  ai_generated: boolean;
 }
 
 export interface Stats {

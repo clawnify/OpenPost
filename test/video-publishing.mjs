@@ -494,4 +494,30 @@ section("A delivery the queue didn't sign is refused");
   check("unsigned: 401, nothing sent", r.status === 401 && h.sends.length === 0, JSON.stringify(r));
 }
 
+section("A post marked as made with AI is labelled on TikTok, and only then");
+{
+  const h = await boot();
+  const ch = await channels(h);
+  const plain = (await h.post("/api/posts", {
+    content: "filmed for real", channel_ids: [ch.tiktok.id], media: [{ url: VIDEO, type: "video" }],
+  })).body;
+  const ai = (await h.post("/api/posts", {
+    content: "my avatar says hi", channel_ids: [ch.tiktok.id], media: [{ url: VIDEO, type: "video" }],
+    ai_generated: true,
+  })).body;
+  check("the API says which post is AI-generated", ai.ai_generated === true && plain.ai_generated === false,
+    `${ai.ai_generated} ${plain.ai_generated}`);
+
+  await h.post(`/api/posts/${plain.id}/publish`);
+  await h.post(`/api/posts/${ai.id}/publish`);
+  const ups = h.sends.filter((s) => s.toolSlug === "TIKTOK_UPLOAD_VIDEO");
+  check("the AI post's upload carries TikTok's AI label", ups[1]?.aigc === true, JSON.stringify(ups[1]));
+  check("the other post's upload does not", ups[0]?.aigc === false, JSON.stringify(ups[0]));
+
+  const edited = (await h.put(`/api/posts/${plain.id}`, { ai_generated: true })).body;
+  check("the flag can be set on an existing post", edited.ai_generated === true, JSON.stringify(edited.ai_generated));
+  const untouched = (await h.put(`/api/posts/${ai.id}`, { content: "my avatar says hello" })).body;
+  check("an edit that leaves the flag out keeps it", untouched.ai_generated === true);
+}
+
 report();

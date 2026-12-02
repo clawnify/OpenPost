@@ -131,7 +131,7 @@ function broker(plan = {}) {
             sends.push({ service, toolSlug, as, account: args.ig_user_id });
             return { data: { id: `igpost-${sends.length}` }, error: null, successful: true };
           case "TIKTOK_UPLOAD_VIDEO":
-            sends.push({ service, toolSlug, as, text: args.caption, video: args.file_to_upload?.staged });
+            sends.push({ service, toolSlug, as, text: args.caption, video: args.file_to_upload?.staged, aigc: args.is_aigc });
             return {
               data: { publish_id: `tt-${sends.length}`, published: tiktokPublished(), upload_completed: true },
               error: null,
