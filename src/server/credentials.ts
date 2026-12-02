@@ -28,6 +28,8 @@ export interface ConnectionOptions {
 export interface ProxyRequest {
   method: string;
   endpoint: string;
+  // Sent as JSON. The broker refuses a body over 4.5 MiB (4,718,592 bytes).
+  body?: unknown;
   parameters?: Array<{ name: string; value: string; in: "query" | "header" }>;
 }
 

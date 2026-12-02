@@ -190,7 +190,17 @@ const DELIVERY_KID = "harness-test-key";
 const deliveryKeys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
 const deliveryJwk = { ...(await crypto.subtle.exportKey("jwk", deliveryKeys.publicKey)), kid: DELIVERY_KID };
 
+// Files the tests attach live under app.example.com. A publish path that reads
+// the bytes itself (X video) gets 6.5 MB of them here: enough for three upload
+// segments, typed by extension as the real /api/uploads would.
+export const EXAMPLE_FILE_BYTES = 6_500_000;
+
 globalThis.fetch = async (url, init) => {
+  if (String(url).startsWith("https://app.example.com/api/uploads/")) {
+    const type = /\.mp4$/.test(String(url)) ? "video/mp4" : /\.webm$/.test(String(url)) ? "video/webm"
+      : /\.avi$/.test(String(url)) ? "video/x-msvideo" : "image/jpeg";
+    return new Response(new Uint8Array(EXAMPLE_FILE_BYTES), { status: 200, headers: { "Content-Type": type } });
+  }
   if (String(url) === "https://services.clawnify.com/.well-known/jwks.json") {
     return new Response(JSON.stringify({ keys: [deliveryJwk] }), { status: 200, headers: { "Content-Type": "application/json" } });
   }

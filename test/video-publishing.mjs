@@ -14,7 +14,30 @@
  *
  * Run with `pnpm test`.
  */
-import { boot, check, section, report } from "./harness.mjs";
+import { boot, check, section, report, EXAMPLE_FILE_BYTES } from "./harness.mjs";
+
+// X's chunked upload, as the broker's raw request reaches it. Records every
+// call so a check can read what was sent; `processing` decides what X says
+// after finalize, one state per STATUS check.
+function xUpload({ processing = ["succeeded"] } = {}) {
+  const calls = [];
+  let checks = 0;
+  return {
+    calls,
+    async proxyRequest(service, _org, req) {
+      calls.push({ service, ...req });
+      const ok = (data) => ({ data: { data }, error: null, successful: true });
+      if (req.endpoint === "/2/media/upload/initialize") return ok({ id: "xm-1" });
+      if (/\/append$/.test(req.endpoint)) return ok({});
+      if (/\/finalize$/.test(req.endpoint)) return ok({ id: "xm-1", processing_info: { state: "pending", check_after_secs: 0 } });
+      if (req.endpoint === "/2/media/upload") {
+        const state = processing[Math.min(checks++, processing.length - 1)];
+        return ok({ id: "xm-1", processing_info: { state, check_after_secs: 0, ...(state === "failed" ? { error: { message: "InvalidMedia" } } : {}) } });
+      }
+      return { data: null, error: `no stub for ${req.endpoint}`, successful: false };
+    },
+  };
+}
 
 const VIDEO = "https://app.example.com/api/uploads/ab12-clip.mp4";
 const IMAGE = "https://app.example.com/api/uploads/cd34-photo.jpg";
@@ -34,7 +57,8 @@ const by = (results, id) => results.find((r) => r.channelId === id);
 
 section("A video post reaches the platforms that can take one");
 {
-  const h = await boot();
+  const x = xUpload();
+  const h = await boot({ proxyRequest: x.proxyRequest });
   const ch = await channels(h);
   const post = (await h.post("/api/posts", {
     content: "our new spot",
@@ -46,14 +70,15 @@ section("A video post reaches the platforms that can take one");
 
   check("TikTok takes it", by(res, ch.tiktok.id).success);
   check("Facebook takes it", by(res, ch.facebook.id).success);
-  check("X refuses it, and says why",
-    !by(res, ch.x.id).success && /video posts aren't supported yet/.test(by(res, ch.x.id).error),
-    by(res, ch.x.id).error);
+  check("X takes it", by(res, ch.x.id).success, by(res, ch.x.id).error);
   check("LinkedIn refuses it, and says why",
     !by(res, ch.linkedin.id).success && /video posts aren't supported yet/.test(by(res, ch.linkedin.id).error));
 
-  check("sends nothing at all to the two that can't take it", h.sends.length === 2,
+  check("sends nothing at all to the one that can't take it", h.sends.length === 3,
     h.sends.map((s) => s.toolSlug).join(", "));
+  check("the tweet carries the uploaded video, not just the text",
+    JSON.stringify(h.sends.find((s) => s.service === "twitter")?.images) === '["xm-1"]',
+    JSON.stringify(h.sends.find((s) => s.service === "twitter")));
   check("the video itself reached TikTok, not just the caption",
     h.sends.find((s) => s.service === "tiktok")?.video === VIDEO,
     JSON.stringify(h.sends.find((s) => s.service === "tiktok")));
@@ -63,8 +88,61 @@ section("A video post reaches the platforms that can take one");
     h.sends.find((s) => s.service === "facebook")?.toolSlug === "FACEBOOK_CREATE_VIDEO_POST");
   check("the post is partial, not published",
     h.row("SELECT status FROM posts WHERE id = ?", post.id).status === "partial");
-  check("the refused channels are retryable, not stuck as delivered",
-    h.rows("SELECT status FROM post_channels WHERE post_id = ? AND status = 'failed'", post.id).length === 2);
+  check("the refused channel is retryable, not stuck as delivered",
+    h.rows("SELECT status FROM post_channels WHERE post_id = ? AND status = 'failed'", post.id).length === 1);
+}
+
+section("An X video goes up in X's own chunked upload, whole, before the tweet");
+{
+  const x = xUpload({ processing: ["in_progress", "succeeded"] });
+  const h = await boot({ proxyRequest: x.proxyRequest });
+  const ch = await channels(h);
+  const post = (await h.post("/api/posts", {
+    content: "clip", channel_ids: [ch.x.id], media: [{ url: VIDEO, type: "video" }],
+  })).body;
+  const r = (await h.post(`/api/posts/${post.id}/publish`)).body.results[0];
+
+  check("it is published", r.success, r.error);
+  check("every step went to X through the broker", x.calls.every((c) => c.service === "twitter"));
+  const init = x.calls[0];
+  check("initialize names the file's real size and type, as a tweet video",
+    init.body?.total_bytes === EXAMPLE_FILE_BYTES && init.body?.media_type === "video/mp4" && init.body?.media_category === "tweet_video",
+    JSON.stringify(init.body));
+  const appends = x.calls.filter((c) => /\/append$/.test(c.endpoint));
+  const sent = appends.reduce((n, c) => n + Buffer.from(c.body.media, "base64").length, 0);
+  check("every byte was appended, in order", sent === EXAMPLE_FILE_BYTES &&
+    appends.every((c, i) => c.body.segment_index === i), `${sent} bytes in ${appends.length}`);
+  check("no request body passes the broker's 4.5 MiB limit",
+    appends.every((c) => JSON.stringify(c.body).length <= 4_718_592));
+  check("it waited for X to finish processing before tweeting",
+    x.calls.filter((c) => c.endpoint === "/2/media/upload").length === 2 &&
+      x.calls.at(-1).parameters?.some((p) => p.name === "command" && p.value === "STATUS" && p.in === "query"));
+}
+
+section("An X video X can't process fails the channel, and tweets nothing");
+{
+  const x = xUpload({ processing: ["failed"] });
+  const h = await boot({ proxyRequest: x.proxyRequest });
+  const ch = await channels(h);
+  const post = (await h.post("/api/posts", {
+    content: "bad file", channel_ids: [ch.x.id], media: [{ url: VIDEO, type: "video" }],
+  })).body;
+  const r = (await h.post(`/api/posts/${post.id}/publish`)).body.results[0];
+  check("the channel fails with X's reason", !r.success && /couldn't process the video: InvalidMedia/.test(r.error), r.error);
+  check("and no tweet went out with the text alone", h.sends.length === 0);
+}
+
+section("A video X doesn't take is refused before anything is uploaded");
+{
+  const x = xUpload();
+  const h = await boot({ proxyRequest: x.proxyRequest });
+  const ch = await channels(h);
+  const post = (await h.post("/api/posts", {
+    content: "avi", channel_ids: [ch.x.id], media: [{ url: "https://app.example.com/api/uploads/ef56-clip.avi", type: "video" }],
+  })).body;
+  const r = (await h.post(`/api/posts/${post.id}/publish`)).body.results[0];
+  check("it says which formats X takes", !r.success && /MP4, MOV or WebM/.test(r.error), r.error);
+  check("and nothing reached X", x.calls.length === 0 && h.sends.length === 0);
 }
 
 section("A TikTok upload that lands in the inbox is not a published post");
