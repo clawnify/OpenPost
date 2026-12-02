@@ -1,6 +1,7 @@
 import { createApp } from "@clawnify/app";
 import { query, get, run } from "./db";
 import { initCredentials, executeTool, getCredentials, stageFile, listConnections } from "./credentials";
+import { uploadTwitterVideo } from "./twitter-video";
 import type { CredentialServiceBinding, StagedFile } from "./credentials";
 import { publishToBluesky, blueskyProfile, type BlueskyCreds } from "./bluesky";
 import { scheduleDelivery, cancelDelivery, verifyDelivery } from "./queue";
@@ -321,7 +322,11 @@ async function publishToChannel(channel: any, content: string, media: MediaItem[
       // Images are separate calls first: stage each with the broker, hand the
       // descriptor to TWITTER_UPLOAD_MEDIA, then attach every media id it mints.
       let mediaIds: string[] | undefined;
-      if (imageUrls.length) {
+      if (videoUrl) {
+        const up = await uploadTwitterVideo(videoUrl, account);
+        if ("error" in up) return { ...base, success: false, error: up.error };
+        mediaIds = [up.mediaId];
+      } else if (imageUrls.length) {
         const ids: string[] = [];
         for (const url of imageUrls) {
           const up = await uploadTwitterMedia(url, account);

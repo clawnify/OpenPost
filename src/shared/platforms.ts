@@ -95,16 +95,18 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 // The platforms this app can deliver a video to. Membership is about the call
 // this app has, not about what the platform's own product does: TikTok is a
 // video service, but it is on this list because TIKTOK_UPLOAD_VIDEO takes the
-// bytes, while X is off it because the broker's X media upload has no verified
-// answer for a video's asynchronous processing yet.
+// bytes.
 //
 //   facebook — FACEBOOK_CREATE_VIDEO_POST.file_url pulls the video from a URL.
+//   twitter  — X's own chunked upload, sent through the broker's raw request
+//              (the catalogue has no append or finalize action); twitter-video.ts.
 //   tiktok   — TIKTOK_UPLOAD_VIDEO.file_to_upload takes the bytes. (Its URL-pull
 //              sibling, TIKTOK_PUBLISH_VIDEO, needs the URL's domain to be
 //              verified with TikTok, which an app's own hostname is not.)
 export const PLATFORM_VIDEO: Partial<Record<Platform, boolean>> = {
   facebook: true,
   tiktok: true,
+  twitter: true,
 };
 
 // The most bytes /api/upload accepts for one video. The ceiling that actually
