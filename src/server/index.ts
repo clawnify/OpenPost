@@ -140,7 +140,7 @@ async function publishPost(
     // outright), and only the platforms in CONFIRMERS produce such a row.
     const checked = await recheckChannel(channel, base);
     if (!checked && mode === "recheck") continue;
-    const r = checked ?? (await publishToChannel(channel, channelContent(channel, post.content), media));
+    const r = checked ?? (await publishToChannel(channel, channelContent(channel, post.content), media, !!post.ai_generated));
     // Persist this channel's delivery outcome on its post_channels row.
     // attempts was already incremented by the claim above. `pending` is a third
     // outcome, not a failure: the platform has the post and hasn't ruled on it,
@@ -291,7 +291,7 @@ function channelContent(channel: any, shared: string | null | undefined): string
   return (own ?? shared ?? "") as string;
 }
 
-async function publishToChannel(channel: any, content: string, media: MediaItem[]): Promise<PublishResult> {
+async function publishToChannel(channel: any, content: string, media: MediaItem[], aiGenerated = false): Promise<PublishResult> {
   const base = { channelId: channel.id as number, channel: channel.name as string, platform: channel.platform as string };
   const { imageUrls, videoUrl } = splitMedia(media);
 
@@ -439,6 +439,9 @@ async function publishToChannel(channel: any, content: string, media: MediaItem[
           caption: content.slice(0, 2200),
           privacy_level: "PUBLIC_TO_EVERYONE",
           publish: true,
+          // TikTok's own "AI-generated content" label. TIKTOK_POST_PHOTO has
+          // no such field, so a photo post goes out unlabelled.
+          is_aigc: aiGenerated,
         }, account);
         if (!up) return { ...base, success: false, error: "No TikTok credentials. Connect TikTok in Clawnify." };
         const d = ((up.data as any)?.data ?? up.data ?? {}) as { publish_id?: string; published?: boolean };
@@ -1325,7 +1328,7 @@ async function enrichPost(post: any) {
     "SELECT * FROM media WHERE post_id = ? ORDER BY id ASC",
     [post.id]
   );
-  return { ...post, channels, labels, media: mediaItems };
+  return { ...post, ai_generated: !!post.ai_generated, channels, labels, media: mediaItems };
 }
 
 app.get("/api/posts", async (c) => {
@@ -1404,9 +1407,11 @@ app.get("/api/posts/:id", async (c) => {
 });
 
 app.post("/api/posts", async (c) => {
-  const { content, status, scheduled_at, channel_ids, channel_content, label_ids, media } = await c.req.json<{
+  const { content, status, scheduled_at, channel_ids, channel_content, label_ids, media, ai_generated } = await c.req.json<{
     content: string;
     status?: string;
+    // The post's media was made or changed with AI; see posts.ai_generated.
+    ai_generated?: boolean;
     scheduled_at?: string;
     channel_ids?: number[];
     // Per-channel text overrides, keyed by channel id. Additive: a request that
@@ -1427,8 +1432,8 @@ app.post("/api/posts", async (c) => {
 
   const postStatus = status || (scheduled_at ? "scheduled" : "draft");
   const result = await run(
-    "INSERT INTO posts (content, status, scheduled_at) VALUES (?, ?, ?)",
-    [content || "", postStatus, scheduled_at || null]
+    "INSERT INTO posts (content, status, scheduled_at, ai_generated) VALUES (?, ?, ?, ?)",
+    [content || "", postStatus, scheduled_at || null, ai_generated ? 1 : 0]
   );
   const postId = result.lastInsertRowid;
 
@@ -1455,9 +1460,10 @@ app.put("/api/posts/:id", async (c) => {
   const existing = await get("SELECT * FROM posts WHERE id = ?", [id]);
   if (!existing) return c.json({ error: "Not found" }, 404);
 
-  const { content, status, scheduled_at, channel_ids, channel_content, label_ids, media } = await c.req.json<{
+  const { content, status, scheduled_at, channel_ids, channel_content, label_ids, media, ai_generated } = await c.req.json<{
     content?: string;
     status?: string;
+    ai_generated?: boolean;
     scheduled_at?: string | null;
     channel_ids?: number[];
     channel_content?: Record<string, string | null>;
@@ -1469,11 +1475,12 @@ app.put("/api/posts/:id", async (c) => {
   if (items instanceof Response) return items;
 
   await run(
-    "UPDATE posts SET content = ?, status = ?, scheduled_at = ?, updated_at = datetime('now') WHERE id = ?",
+    "UPDATE posts SET content = ?, status = ?, scheduled_at = ?, ai_generated = ?, updated_at = datetime('now') WHERE id = ?",
     [
       content ?? (existing as any).content,
       status ?? (existing as any).status,
       scheduled_at !== undefined ? scheduled_at : (existing as any).scheduled_at,
+      ai_generated !== undefined ? (ai_generated ? 1 : 0) : (existing as any).ai_generated,
       id,
     ]
   );

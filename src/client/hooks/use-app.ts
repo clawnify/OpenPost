@@ -144,6 +144,7 @@ export function useAppState() {
     channel_content?: Record<string, string | null>;
     label_ids?: number[];
     media?: MediaItem[];
+    ai_generated?: boolean;
   }) => {
     try {
       const post = await api<Post>("POST", "/api/posts", data);
@@ -160,6 +161,7 @@ export function useAppState() {
     channel_content?: Record<string, string | null>;
     label_ids?: number[];
     media?: MediaItem[];
+    ai_generated?: boolean;
   }) => {
     try {
       await api("PUT", `/api/posts/${id}`, data);

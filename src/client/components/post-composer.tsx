@@ -41,6 +41,7 @@ export function PostComposer({ editId, navigate }: Props) {
   const [selectedLabels, setSelectedLabels] = useState<number[]>([]);
   const [scheduledAt, setScheduledAt] = useState("");
   const [media, setMedia] = useState<MediaItem[]>([]);
+  const [aiGenerated, setAiGenerated] = useState(false);
   const [newMediaUrl, setNewMediaUrl] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -59,6 +60,7 @@ export function PostComposer({ editId, navigate }: Props) {
       setSelectedLabels(existing.labels.map((l) => l.id));
       setScheduledAt(existing.scheduled_at ? utcToLocalInput(existing.scheduled_at) : "");
       setMedia(existing.media.map((m) => ({ url: m.url, type: m.type })));
+      setAiGenerated(!!existing.ai_generated);
     }
   }, [existing?.id]);
 
@@ -207,6 +209,7 @@ export function PostComposer({ editId, navigate }: Props) {
       channel_content,
       label_ids: selectedLabels,
       media,
+      ai_generated: aiGenerated,
     };
     if (editId) {
       await updatePost(editId, data);
@@ -377,6 +380,21 @@ export function PostComposer({ editId, navigate }: Props) {
                 ))}
               </div>
             )}
+            {/* Platform AI label: TikTok's is_aigc on a video upload today. */}
+            <label class="mt-3 flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                class="mt-0.5"
+                checked={aiGenerated}
+                onChange={(e) => setAiGenerated((e.target as HTMLInputElement).checked)}
+              />
+              <span>
+                Made with AI
+                <span class="block text-xs text-muted-foreground">
+                  Labels the video as AI-generated on TikTok. Other platforms have no label field: say so in the text.
+                </span>
+              </span>
+            </label>
           </div>
 
           {/* Live platform preview — follows the tab strip above, and renders
