@@ -180,4 +180,15 @@ section("A credentials service without proxy support cannot publish a company ch
   check("the company destination is retained and no personal post slips through", company.linkedin_organization_id === "100" && !response.body.results[0].success && h.sends.length === 0);
 }
 
+section("A video for a company Page is refused before anything is sent");
+{
+  const proxy = pagesBroker();
+  const h = await boot({ connections: () => [MEMBER], proxyRequest: proxy.proxyRequest });
+  const page = await add(h, { linkedin_organization_id: "100" });
+  const { response } = await publish(h, [page.id], { media: [{ url: "https://app.example.com/api/uploads/clip.mp4", type: "video" }] });
+  const r = response.body.results?.[0];
+  check("the channel fails and says profiles only", r && !r.success && /personal profile only/.test(r.error ?? ""), JSON.stringify(r));
+  check("nothing is posted to the Page", h.sends.length === 0, h.sends.map((s) => s.toolSlug).join(", "));
+}
+
 report();

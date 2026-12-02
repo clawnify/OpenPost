@@ -117,6 +117,14 @@ function broker(plan = {}) {
           case "LINKEDIN_CREATE_LINKED_IN_POST":
             sends.push({ service, toolSlug, as, text: args.commentary, images: args.images, author: args.author });
             return { data: { x_restli_id: `li-${sends.length}` }, error: null, successful: true };
+          case "LINKEDIN_UPLOAD_VIDEO":
+            // Not a send: an uploaded video is an asset until a post uses it.
+            // The real answer's shape isn't published; the app reads the URN
+            // wherever it is, so the stub nests it.
+            return { data: { response_data: { video: `urn:li:video:V${args.video_url?.length ?? 0}` } }, error: null, successful: true };
+          case "LINKEDIN_CREATE_VIDEO_POST":
+            sends.push({ service, toolSlug, as, text: args.commentary, video: args.video_urn });
+            return { data: { post_urn: `urn:li:share:${7000 + sends.length}` }, error: null, successful: true };
           case "INSTAGRAM_GET_USER_INFO": {
             const me = conn ? { id: conn.account, username: conn.label.replace(/^@/, "") } : instagramMe();
             return me

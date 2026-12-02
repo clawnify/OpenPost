@@ -49,10 +49,9 @@ section("A video post reaches the platforms that can take one");
   check("X refuses it, and says why",
     !by(res, ch.x.id).success && /video posts aren't supported yet/.test(by(res, ch.x.id).error),
     by(res, ch.x.id).error);
-  check("LinkedIn refuses it, and says why",
-    !by(res, ch.linkedin.id).success && /video posts aren't supported yet/.test(by(res, ch.linkedin.id).error));
+  check("LinkedIn takes it", by(res, ch.linkedin.id).success, by(res, ch.linkedin.id).error);
 
-  check("sends nothing at all to the two that can't take it", h.sends.length === 2,
+  check("sends nothing at all to the one that can't take it", h.sends.length === 3,
     h.sends.map((s) => s.toolSlug).join(", "));
   check("the video itself reached TikTok, not just the caption",
     h.sends.find((s) => s.service === "tiktok")?.video === VIDEO,
@@ -63,8 +62,23 @@ section("A video post reaches the platforms that can take one");
     h.sends.find((s) => s.service === "facebook")?.toolSlug === "FACEBOOK_CREATE_VIDEO_POST");
   check("the post is partial, not published",
     h.row("SELECT status FROM posts WHERE id = ?", post.id).status === "partial");
-  check("the refused channels are retryable, not stuck as delivered",
-    h.rows("SELECT status FROM post_channels WHERE post_id = ? AND status = 'failed'", post.id).length === 2);
+  check("the refused channel is retryable, not stuck as delivered",
+    h.rows("SELECT status FROM post_channels WHERE post_id = ? AND status = 'failed'", post.id).length === 1);
+}
+
+section("A LinkedIn video goes out as a video post, on the profile only");
+{
+  const h = await boot();
+  const profile = (await h.post("/api/channels", { name: "Me", platform: "linkedin" })).body;
+  const post = (await h.post("/api/posts", {
+    content: "a clip", channel_ids: [profile.id], media: [{ url: VIDEO, type: "video" }],
+  })).body;
+  const res = (await h.post(`/api/posts/${post.id}/publish`)).body.results;
+  const send = h.sends.find((s) => s.service === "linkedin");
+  check("posted with LinkedIn's video action, not as a text post", send?.toolSlug === "LINKEDIN_CREATE_VIDEO_POST", send?.toolSlug);
+  check("the post carries the video LinkedIn minted from the upload", /^urn:li:video:/.test(send?.video ?? ""), send?.video);
+  check("the caption is the post's text", send?.text === "a clip");
+  check("links the published post", by(res, profile.id).url === `https://www.linkedin.com/feed/update/urn:li:share:7001`, by(res, profile.id).url);
 }
 
 section("A TikTok upload that lands in the inbox is not a published post");
@@ -435,19 +449,19 @@ section("A re-check touches only the channel waiting on a verdict");
   const ch = await channels(h);
   const post = (await h.post("/api/posts", {
     content: "launch clip",
-    channel_ids: [ch.tiktok.id, ch.linkedin.id],
+    channel_ids: [ch.tiktok.id, ch.x.id],
     media: [{ url: VIDEO, type: "video" }],
   })).body;
   await h.post(`/api/posts/${post.id}/publish`);
-  check("TikTok is waiting and LinkedIn refused the video",
+  check("TikTok is waiting and X refused the video",
     h.row("SELECT status FROM post_channels WHERE post_id = ? AND channel_id = ?", post.id, ch.tiktok.id).status === "pending" &&
-    h.row("SELECT status FROM post_channels WHERE post_id = ? AND channel_id = ?", post.id, ch.linkedin.id).status === "failed");
+    h.row("SELECT status FROM post_channels WHERE post_id = ? AND channel_id = ?", post.id, ch.x.id).status === "failed");
 
   // The author reschedules the post for tomorrow and adds Facebook to it.
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
   await h.put(`/api/posts/${post.id}`, {
     status: "scheduled", scheduled_at: tomorrow,
-    channel_ids: [ch.tiktok.id, ch.linkedin.id, ch.facebook.id],
+    channel_ids: [ch.tiktok.id, ch.x.id, ch.facebook.id],
   });
   const jobId = h.row("SELECT queue_job_id FROM posts WHERE id = ?", post.id).queue_job_id;
   check("the reschedule booked its own job", !!jobId, jobId);
@@ -458,7 +472,7 @@ section("A re-check touches only the channel waiting on a verdict");
   check("the re-check is accepted as a genuine delivery", r.status === 200, JSON.stringify(r));
   check("TikTok is confirmed",
     h.row("SELECT status FROM post_channels WHERE post_id = ? AND channel_id = ?", post.id, ch.tiktok.id).status === "published");
-  check("nothing was sent: Facebook waits for tomorrow, LinkedIn for the author's retry",
+  check("nothing was sent: Facebook waits for tomorrow, X for the author's retry",
     h.sends.length === sendsBefore, JSON.stringify(h.sends.slice(sendsBefore)));
   check("Facebook is still pending, not published early",
     h.row("SELECT status FROM post_channels WHERE post_id = ? AND channel_id = ?", post.id, ch.facebook.id).status === "pending");

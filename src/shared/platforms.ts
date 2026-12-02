@@ -105,6 +105,9 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 export const PLATFORM_VIDEO: Partial<Record<Platform, boolean>> = {
   facebook: true,
   tiktok: true,
+  // A member's own profile only: the video actions are member-owned, so a
+  // channel on a company Page refuses a video at send time.
+  linkedin: true,
 };
 
 // The most bytes /api/upload accepts for one video. The ceiling that actually
