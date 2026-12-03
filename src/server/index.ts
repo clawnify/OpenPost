@@ -354,6 +354,28 @@ async function publishToChannel(channel: any, content: string, media: MediaItem[
         if (!id) return { ...base, success: false, error: "could not resolve LinkedIn member id" };
         author = `urn:li:person:${id}`;
       }
+      // Video: LinkedIn pulls the file from its public URL (uploads are a
+      // public route) and the upload returns once LinkedIn has processed it,
+      // then a second call publishes it. Both actions are member-owned, so a
+      // company Page can't take a video yet.
+      if (videoUrl) {
+        if (channel.linkedin_organization_id) {
+          return { ...base, success: false, error: "LinkedIn video posts go to a personal profile only for now. Post the video from a profile channel, or remove it for the company Page." };
+        }
+        const up = await executeTool("linkedin", "LINKEDIN_UPLOAD_VIDEO", { video_url: videoUrl }, account);
+        if (!up) return { ...base, success: false, error: "No LinkedIn credentials. Connect LinkedIn in Clawnify." };
+        if (!up.successful) return { ...base, success: false, error: `LinkedIn video upload failed: ${up.error || "unknown error"}` };
+        const videoUrn = findUrn(up.data, /urn:li:video:[A-Za-z0-9_-]+/);
+        if (!videoUrn) return { ...base, success: false, error: "LinkedIn took the video but returned no video id, so it wasn't posted. Try again." };
+        const r = await executeTool("linkedin", "LINKEDIN_CREATE_VIDEO_POST", {
+          video_urn: videoUrn,
+          commentary: content,
+          visibility: "PUBLIC",
+        }, account);
+        const ref = findUrn(r?.data, /urn:li:(?:share|ugcPost):\d+/) ?? (r?.data as { x_restli_id?: string } | null)?.x_restli_id;
+        const url = ref ? `https://www.linkedin.com/feed/update/${ref}` : undefined;
+        return { ...base, success: !!r?.successful, error: r?.successful ? undefined : (r?.error || "LinkedIn video post failed"), ref, url };
+      }
       // LinkedIn's action uploads the images itself, but only from files
       // staged through the broker — a URL in `images` is not a shape it takes.
       // The action carries 1-20 of them; slide order follows this array.
@@ -607,6 +629,14 @@ function tiktokError(error: string | null | undefined, data: unknown): string {
 //
 // Shared by the initial publish and by the re-check on a later delivery, so a
 // post can only ever be called live on TikTok's own word.
+// The first LinkedIn URN of a kind anywhere in an action's answer. The video
+// actions' response shapes aren't published, so this reads the id wherever
+// the action puts it rather than trusting one guessed field.
+function findUrn(data: unknown, pattern: RegExp): string | undefined {
+  if (data == null) return undefined;
+  return JSON.stringify(data).match(pattern)?.[0];
+}
+
 async function settleTikTok(channel: any, publishId: string | undefined, account?: string): Promise<Settled> {
   // TikTok accepted the post but gave us no id to poll. This must not become a
   // pending row: `pending` only means "don't re-send" while there is a ref to
