@@ -33,7 +33,8 @@
   --color-destructive: oklch(0.44 0.125 25);
   --color-destructive-tint: oklch(0.955 0.013 25);
   --color-destructive-solid: oklch(0.6 0.207 25);
-  --color-ring: oklch(0.6 0.204 15.7056);
+  --color-ring: oklch(0.22 0.002 85);            /* ink, never the accent: a coral ring reads as an error */
+  --color-ring-halo: oklch(0.94 0.006 85);       /* the 3px halo around a focused input */
 
   --radius-xs: 0.25rem;
   --radius-sm: 0.5rem;
@@ -83,7 +84,8 @@
     --color-destructive: oklch(0.82 0.055 25);
     --color-destructive-tint: oklch(0.27 0.049 25);
     --color-destructive-solid: oklch(0.62 0.201 25);
-    --color-ring: oklch(0.62 0.198 15.7056);
+    --color-ring: oklch(0.95 0.002 85);          /* ink inverts, like the primary button */
+    --color-ring-halo: oklch(0.3 0.003 85);
     /* Dark: the drops vanish, the ring carries every level. */
     --edge-raised: inset 0 0 0 1px var(--color-border);
     --edge-float: inset 0 0 0 1px var(--color-border);
@@ -125,7 +127,7 @@ body {
 .icon-btn { @apply inline-flex items-center justify-center size-7 rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-colors; }
 
 .input { @apply w-full h-8 px-3 rounded-sm bg-card text-foreground placeholder:text-faint outline-none transition-shadow; box-shadow: var(--edge-rest); }
-.input:focus { box-shadow: inset 0 0 0 1px var(--color-ring), 0 0 0 3px var(--color-accent-tint); }
+.input:focus { box-shadow: inset 0 0 0 1px var(--color-ring), 0 0 0 3px var(--color-ring-halo); }
 
 .chip { @apply inline-flex items-center gap-1 px-2 py-1 rounded-xs text-xs bg-muted text-muted-foreground; }
 .pill { @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium; }
@@ -187,7 +189,7 @@ aside.cn-nav .cn-nav-brand {
   height: 2.5rem;                       /* = the page toolbar, so the rule runs across */
   padding: 0 1rem;
   border-bottom: 1px solid var(--color-border);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;                  /* 14px / 600, the toolbar title's size */
   font-weight: 600;
 }
 aside.cn-nav a.cn-nav-brand:hover { background: rgba(0, 0, 0, 0.03); }
@@ -222,6 +224,27 @@ aside.cn-nav .cn-nav-item[data-active] .cn-nav-count { color: var(--color-muted-
 @media (prefers-color-scheme: dark) {
   aside.cn-nav .cn-nav-item:hover { background: rgba(255, 255, 255, 0.04); }
   aside.cn-nav .cn-nav-item[data-active] { background: rgba(255, 255, 255, 0.06); }
+}
+
+/* On a phone the SDK hides the brand row, and with it the only way back to
+   the dashboard (the item marked `home`). Keep it as the strip's first stop,
+   shaped like the strip's 28px rows. */
+@media (max-width: 767px) {
+  aside.cn-nav .cn-nav-brand {
+    display: flex;
+    flex-shrink: 0;
+    height: 1.75rem;
+    margin: 0.5rem 0 0.5rem 0.75rem;
+    padding: 0 0.625rem;
+    border-bottom: 0;
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+  aside.cn-nav .cn-nav-brand[data-active] { background: rgba(0, 0, 0, 0.04); }
+  aside.cn-nav .cn-nav-groups { padding-left: 0.25rem; scrollbar-width: none; }
+}
+@media (max-width: 767px) and (prefers-color-scheme: dark) {
+  aside.cn-nav .cn-nav-brand[data-active] { background: rgba(255, 255, 255, 0.06); }
 }
 
 /* Rail geometry — only where the SDK actually draws a rail. Below 768px it
