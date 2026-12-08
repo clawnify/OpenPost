@@ -22,8 +22,8 @@ export function QueueView({ navigate }: Props) {
 
   return (
     <div class="p-6 max-w-[552px] mx-auto">
-      <div class="flex items-center justify-between h-14 -mt-6 -mx-6 px-6 mb-2 border-b border-border">
-        <h1 class="text-[1.375rem] font-semibold tracking-[-0.01em]">Queue</h1>
+      <div class="flex items-center justify-between h-10 -mt-6 -mx-6 px-6 mb-2 border-b border-border">
+        <h1 class="text-sm font-semibold">Queue</h1>
         <button class="btn-primary" onClick={() => navigate("/compose")}>
           <Plus size={16} /> New post
         </button>

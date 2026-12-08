@@ -33,8 +33,8 @@ export function Dashboard({ navigate }: Props) {
 
   return (
     <div class="p-6 max-w-5xl mx-auto">
-      <div class="flex items-center justify-between h-14 -mt-6 -mx-6 px-6 mb-4 border-b border-border">
-        <h1 class="text-[1.375rem] font-semibold tracking-[-0.01em]">Dashboard</h1>
+      <div class="flex items-center justify-between h-10 -mt-6 -mx-6 px-6 mb-4 border-b border-border">
+        <h1 class="text-sm font-semibold">Dashboard</h1>
         <div class="flex items-center gap-2">
           <button class="btn-secondary" onClick={() => navigate("/calendar")}>
             <Calendar size={16} /> Calendar
